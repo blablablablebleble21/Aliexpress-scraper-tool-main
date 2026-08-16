@@ -1,0 +1,2 @@
+"""AliExpress value wishlist application."""
+

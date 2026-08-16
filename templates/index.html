@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Essential Wishlist</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">ALIEXPRESS VALUE FINDER</p>
+      <h1>Build a smarter essentials wishlist.</h1>
+      <p class="intro">Name what you need. We compare live public listings and balance order popularity, rating, and price.</p>
+    </header>
+
+    <form action="/wishlist" method="post">
+      <label for="topics">Items or topics <span>comma or line separated</span></label>
+      <textarea id="topics" name="topics" rows="3" required placeholder="USB-C charger, travel organizer, desk lamp">{{ topics }}</textarea>
+      <div class="options">
+        <label>Maximum listing price
+          <input type="number" name="max_price" min="0.01" step="1" placeholder="No limit" value="{{ max_price or '' }}">
+        </label>
+        <label>Choices per topic
+          <select name="items_per_topic">
+            {% for count in range(1, 6) %}<option value="{{ count }}" {% if count == (items_per_topic or 3) %}selected{% endif %}>{{ count }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <button type="submit">Create wishlist</button>
+      <p class="method">Price limit uses the currency AliExpress returns for your region. Value score: 42% orders · 18% rating · 40% lower price.</p>
+    </form>
+
+    {% if errors %}
+      <section class="errors" aria-live="polite">
+        {% for error in errors %}
+          <p>{{ error.message }}{% if error.search_url %} <a href="{{ error.search_url }}" target="_blank" rel="noopener noreferrer">Open this search on AliExpress ↗</a>{% endif %}</p>
+        {% endfor %}
+      </section>
+    {% endif %}
+
+    {% for section in sections %}
+      <section class="wishlist">
+        <div class="section-title"><h2>{{ section.topic }}</h2><span>{{ section.products|length }} picks</span></div>
+        <div class="grid">
+          {% for product in section.products %}
+            <article>
+              {% if product.image_url %}<img src="{{ product.image_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+              <div class="card-body">
+                <div class="metrics"><strong>{{ product.currency }} {{ '%.2f'|format(product.price) }}</strong><span>{{ product.sold_count }} sold</span></div>
+                <h3>{{ product.title }}</h3>
+                <div class="footer"><span>Value {{ '%.0f'|format(product.score) }}/100</span><a href="{{ product.url }}" target="_blank" rel="noopener noreferrer">View on AliExpress ↗</a></div>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endfor %}
+  </main>
+</body>
+</html>
