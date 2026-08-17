@@ -1,0 +1,278 @@
+openapi: 3.0.3
+info:
+  title: Essential Wishlist API
+  version: 2.0.0
+servers:
+  - url: /api/v1
+paths:
+  /jobs:
+    post:
+      operationId: createJob
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateJobRequest'
+      responses:
+        '202':
+          description: Job accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateJobResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /jobs/{jobId}:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      operationId: getJob
+      responses:
+        '200':
+          description: Current job snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobSnapshot'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: cancelJob
+      responses:
+        '204':
+          description: Job cancelled
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /jobs/{jobId}/plan:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    put:
+      operationId: submitJobPlan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitPlanRequest'
+      responses:
+        '202':
+          description: Plan accepted and searching started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobSnapshot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Job is not waiting for a plan
+  /providers/status:
+    get:
+      operationId: getProviderStatus
+      responses:
+        '200':
+          description: External provider readiness
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderStatus'
+components:
+  parameters:
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        x-go-type: string
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/APIError'
+    NotFound:
+      description: Job not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/APIError'
+  schemas:
+    JobStatus:
+      type: string
+      enum: [queued, planning, awaiting_review, awaiting_input, searching, completed, failed, cancelled]
+    PlanMode:
+      type: string
+      enum: [auto, review]
+      x-go-type-skip-optional-pointer: true
+    CreateJobRequest:
+      type: object
+      required: [topics]
+      properties:
+        topics:
+          type: array
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+        max_price:
+          type: number
+          format: double
+          nullable: true
+          minimum: 0
+          exclusiveMinimum: true
+        essentials_per_topic:
+          type: integer
+          minimum: 1
+          maximum: 8
+          default: 5
+          x-go-type-skip-optional-pointer: true
+        products_per_item:
+          type: integer
+          minimum: 1
+          maximum: 5
+          default: 3
+          x-go-type-skip-optional-pointer: true
+        plan_mode:
+          $ref: '#/components/schemas/PlanMode'
+          x-go-type-skip-optional-pointer: true
+    CreateJobResponse:
+      type: object
+      required: [job_id, status, websocket_url]
+      properties:
+        job_id:
+          type: string
+          format: uuid
+          x-go-name: JobID
+          x-go-type: string
+        status:
+          $ref: '#/components/schemas/JobStatus'
+        websocket_url:
+          type: string
+          x-go-name: WebsocketURL
+    EssentialItem:
+      type: object
+      required: [id, name, search_query, reason, priority]
+      properties:
+        id: {type: string, x-go-name: ID}
+        name: {type: string}
+        search_query: {type: string}
+        reason: {type: string}
+        priority: {type: integer, minimum: 1, maximum: 5}
+    TopicPlan:
+      type: object
+      required: [topic, essentials]
+      properties:
+        topic: {type: string}
+        essentials:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/EssentialItem'
+    SubmitPlanRequest:
+      type: object
+      required: [plans]
+      properties:
+        plans:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/TopicPlan'
+    Product:
+      type: object
+      required: [title, url, price, currency, sold_count, score]
+      properties:
+        title: {type: string}
+        url: {type: string, format: uri, x-go-name: URL}
+        image_url: {type: string, nullable: true, x-go-name: ImageURL}
+        price: {type: number, format: double}
+        currency: {type: string}
+        sold_count: {type: integer}
+        rating: {type: number, format: double, nullable: true}
+        score: {type: number, format: double}
+    WishlistItem:
+      type: object
+      required: [topic, essential, products]
+      properties:
+        topic: {type: string}
+        essential:
+          $ref: '#/components/schemas/EssentialItem'
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        error:
+          type: string
+          nullable: true
+        error_code:
+          type: string
+          nullable: true
+          enum: [provider_error, external_action_required, no_results]
+        search_url:
+          type: string
+          nullable: true
+          x-go-name: SearchURL
+    JobProgress:
+      type: object
+      required: [total, completed, failed]
+      properties:
+        total: {type: integer}
+        completed: {type: integer}
+        failed: {type: integer}
+    JobSnapshot:
+      type: object
+      required: [id, status, topics, plan_mode, progress, plans, results, errors, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid, x-go-name: ID, x-go-type: string}
+        status:
+          $ref: '#/components/schemas/JobStatus'
+        topics:
+          type: array
+          items: {type: string}
+        plan_mode:
+          $ref: '#/components/schemas/PlanMode'
+        progress:
+          $ref: '#/components/schemas/JobProgress'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopicPlan'
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/WishlistItem'
+        errors:
+          type: array
+          items: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    ProviderStatus:
+      type: object
+      required: [planner, aliexpress]
+      properties:
+        planner:
+          $ref: '#/components/schemas/ProviderStatusEntry'
+        aliexpress:
+          $ref: '#/components/schemas/ProviderStatusEntry'
+    ProviderStatusEntry:
+      type: object
+      required: [ready]
+      properties:
+        ready: {type: boolean}
+        provider: {type: string}
+        message: {type: string}
+    APIError:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}

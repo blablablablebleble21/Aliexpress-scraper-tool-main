@@ -19,8 +19,8 @@
       <textarea id="topics" name="topics" rows="3" required placeholder="USB-C charger, travel organizer, desk lamp">{{ topics }}</textarea>
       <div class="options">
         <label>Maximum listing price
-          <input type="number" name="max_price" min="0.01" step="1" placeholder="No limit" value="{{ max_price or '' }}">
         </label>
+        <input type="number" name="max_price" min="0.01" step="1" placeholder="No limit" value="{{ max_price or 0 }}">
         <label>Choices per topic
           <select name="items_per_topic">
             {% for count in range(1, 6) %}<option value="{{ count }}" {% if count == (items_per_topic or 3) %}selected{% endif %}>{{ count }}</option>{% endfor %}

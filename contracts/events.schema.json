@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://essential-wishlist.local/contracts/events.schema.json",
+  "title": "Wishlist WebSocket event",
+  "type": "object",
+  "required": ["version", "job_id", "sequence", "type", "timestamp", "payload"],
+  "properties": {
+    "version": {"const": 1},
+    "job_id": {"type": "string", "format": "uuid"},
+    "sequence": {"type": "integer", "minimum": 0},
+    "type": {
+      "enum": [
+        "job.snapshot", "job.created", "planning.started", "plan.ready", "plan.required",
+        "search.started", "item.started", "item.completed", "item.failed",
+        "job.completed", "job.failed", "job.cancelled"
+      ]
+    },
+    "timestamp": {"type": "string", "format": "date-time"},
+    "payload": {"type": "object"}
+  },
+  "additionalProperties": false
+}

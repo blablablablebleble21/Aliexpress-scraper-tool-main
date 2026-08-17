@@ -1,19 +1,61 @@
-# Standard Docker Compose entrypoint.
-# Run with: docker compose up --build
 services:
-  wishlist:
+  planner:
     build:
       context: .
-      dockerfile: Dockerfile
-    ports:
-      - "${APP_PORT:-8000}:8000"
+      dockerfile: planner/Dockerfile
     environment:
-      ALIEXPRESS_BASE_URL: "https://www.aliexpress.com"
-      REQUEST_TIMEOUT_SECONDS: "20"
-      MAX_TOPICS: "8"
+      POLLINATIONS_API_KEY: "${POLLINATIONS_API_KEY:-}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://gen.pollinations.ai/v1}"
+      LLM_MODEL: "${LLM_MODEL:-mistral-small-3.2}"
+      LLM_TIMEOUT_SECONDS: "${LLM_TIMEOUT_SECONDS:-30}"
+      LLM_TEMPERATURE: "${LLM_TEMPERATURE:-0.2}"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      PLANNER_URL: "http://planner:8001"
+      PLANNER_TIMEOUT_SECONDS: "${PLANNER_TIMEOUT_SECONDS:-40}"
+      ALIEXPRESS_BASE_URL: "https://www.aliexpress.com"
+      ALIEXPRESS_PROVIDER: "${ALIEXPRESS_PROVIDER:-auto}"
+      ALIEXPRESS_APP_KEY: "${ALIEXPRESS_APP_KEY:-}"
+      ALIEXPRESS_APP_SECRET: "${ALIEXPRESS_APP_SECRET:-}"
+      ALIEXPRESS_TRACKING_ID: "${ALIEXPRESS_TRACKING_ID:-}"
+      ALIEXPRESS_AFFILIATE_ENDPOINT: "${ALIEXPRESS_AFFILIATE_ENDPOINT:-https://eco.taobao.com/router/rest}"
+      TARGET_CURRENCY: "${TARGET_CURRENCY:-USD}"
+      SHIP_TO_COUNTRY: "${SHIP_TO_COUNTRY:-US}"
+      REQUEST_TIMEOUT_SECONDS: "${REQUEST_TIMEOUT_SECONDS:-20}"
+    restart: unless-stopped
+    depends_on:
+      planner:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/wishlist-api", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "${APP_PORT:-8000}:8080"
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8080/health"]
       interval: 10s
       timeout: 5s
       retries: 5

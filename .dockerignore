@@ -4,5 +4,13 @@
 __pycache__
 *.py[cod]
 .venv
-tests
-
+node_modules
+**/node_modules
+dist
+**/dist
+coverage
+**/coverage
+**/*.tsbuildinfo
+.offline-markdown-preview
+api/.cache
+.env
